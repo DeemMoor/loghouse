@@ -24,6 +24,60 @@ Options:
 EOF
 }
 
+find_composer_cmd() {
+    if command -v composer >/dev/null 2>&1; then
+        echo "composer"
+        return 0
+    fi
+
+    if [[ -f "composer.phar" ]] && command -v php >/dev/null 2>&1; then
+        echo "php composer.phar"
+        return 0
+    fi
+
+    return 1
+}
+
+update_composer_json() {
+    php <<'PHP'
+<?php
+$file = 'composer.json';
+$json = json_decode(file_get_contents($file), true);
+
+if (!is_array($json)) {
+    fwrite(STDERR, "composer.json is not valid JSON.\n");
+    exit(1);
+}
+
+if (!isset($json['autoload']) || !is_array($json['autoload'])) {
+    $json['autoload'] = [];
+}
+
+if (!isset($json['autoload']['psr-4']) || !is_array($json['autoload']['psr-4'])) {
+    $json['autoload']['psr-4'] = [];
+}
+
+$json['require'] = isset($json['require']) && is_array($json['require']) ? $json['require'] : [];
+$json['require']['monolog/monolog'] = '^3.0';
+$json['require']['symfony/console'] = '^7.0';
+$json['autoload']['psr-4']['Loghouse\\Logger\\'] = 'local/modules/loghouse.logger/lib';
+
+$encoded = json_encode(
+    $json,
+    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+);
+
+if ($encoded === false) {
+    fwrite(STDERR, "Failed to encode composer.json.\n");
+    exit(1);
+}
+
+file_put_contents($file, $encoded . PHP_EOL);
+PHP
+
+    echo "Updated composer.json require and autoload.psr-4."
+}
+
 REPO_URL=""
 REF="master"
 FORCE=0
@@ -127,60 +181,6 @@ fi
 
 echo "Installing module to $DST_DIR..."
 cp -R "$SRC_DIR" "$DST_DIR"
-
-find_composer_cmd() {
-    if command -v composer >/dev/null 2>&1; then
-        echo "composer"
-        return 0
-    fi
-
-    if [[ -f "composer.phar" ]] && command -v php >/dev/null 2>&1; then
-        echo "php composer.phar"
-        return 0
-    fi
-
-    return 1
-}
-
-update_composer_json() {
-    php <<'PHP'
-<?php
-$file = 'composer.json';
-$json = json_decode(file_get_contents($file), true);
-
-if (!is_array($json)) {
-    fwrite(STDERR, "composer.json is not valid JSON.\n");
-    exit(1);
-}
-
-if (!isset($json['autoload']) || !is_array($json['autoload'])) {
-    $json['autoload'] = [];
-}
-
-if (!isset($json['autoload']['psr-4']) || !is_array($json['autoload']['psr-4'])) {
-    $json['autoload']['psr-4'] = [];
-}
-
-$json['require'] = isset($json['require']) && is_array($json['require']) ? $json['require'] : [];
-$json['require']['monolog/monolog'] = '^3.0';
-$json['require']['symfony/console'] = '^7.0';
-$json['autoload']['psr-4']['Loghouse\\Logger\\'] = 'local/modules/loghouse.logger/lib';
-
-$encoded = json_encode(
-    $json,
-    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-);
-
-if ($encoded === false) {
-    fwrite(STDERR, "Failed to encode composer.json.\n");
-    exit(1);
-}
-
-file_put_contents($file, $encoded . PHP_EOL);
-PHP
-
-    echo "Updated composer.json require and autoload.psr-4."
-}
 
 if [[ "$SKIP_COMPOSER" -eq 0 ]]; then
     update_composer_json
