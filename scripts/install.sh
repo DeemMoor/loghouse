@@ -26,22 +26,36 @@ EOF
 
 find_composer_cmd() {
     if command -v composer >/dev/null 2>&1; then
-        echo "composer"
         return 0
     fi
 
     if [[ -f "composer.phar" ]] && command -v php >/dev/null 2>&1; then
-        echo "php composer.phar"
         return 0
     fi
 
     return 1
 }
 
+run_composer() {
+    if command -v composer >/dev/null 2>&1; then
+        composer "$@"
+        return
+    fi
+
+    if [[ -f "composer.phar" ]] && command -v php >/dev/null 2>&1; then
+        php composer.phar "$@"
+        return
+    fi
+
+    echo "Composer binary not found." >&2
+    exit 1
+}
+
 update_composer_json() {
-    php <<'PHP'
-<?php
-$file = 'composer.json';
+    php \
+        -d detect_unicode=0 \
+        -r '
+$file = "composer.json";
 $json = json_decode(file_get_contents($file), true);
 
 if (!is_array($json)) {
@@ -49,18 +63,18 @@ if (!is_array($json)) {
     exit(1);
 }
 
-if (!isset($json['autoload']) || !is_array($json['autoload'])) {
-    $json['autoload'] = [];
+if (!isset($json["autoload"]) || !is_array($json["autoload"])) {
+    $json["autoload"] = [];
 }
 
-if (!isset($json['autoload']['psr-4']) || !is_array($json['autoload']['psr-4'])) {
-    $json['autoload']['psr-4'] = [];
+if (!isset($json["autoload"]["psr-4"]) || !is_array($json["autoload"]["psr-4"])) {
+    $json["autoload"]["psr-4"] = [];
 }
 
-$json['require'] = isset($json['require']) && is_array($json['require']) ? $json['require'] : [];
-$json['require']['monolog/monolog'] = '^3.0';
-$json['require']['symfony/console'] = '^7.0';
-$json['autoload']['psr-4']['Loghouse\\Logger\\'] = 'local/modules/loghouse.logger/lib';
+$json["require"] = isset($json["require"]) && is_array($json["require"]) ? $json["require"] : [];
+$json["require"]["monolog/monolog"] = "'"$MONOLOG_VERSION"'";
+$json["require"]["symfony/console"] = "'"$SYMFONY_CONSOLE_VERSION"'";
+$json["autoload"]["psr-4"]["'"$PSR4_NAMESPACE"'"] = "'"$PSR4_PATH"'";
 
 $encoded = json_encode(
     $json,
@@ -73,8 +87,7 @@ if ($encoded === false) {
 }
 
 file_put_contents($file, $encoded . PHP_EOL);
-PHP
-
+' 
     echo "Updated composer.json require and autoload.psr-4."
 }
 
@@ -142,7 +155,7 @@ if [[ "$SKIP_COMPOSER" -eq 0 ]]; then
         exit 1
     fi
 
-    if ! COMPOSER_CMD="$(find_composer_cmd)"; then
+    if ! find_composer_cmd; then
         echo "Composer binary not found." >&2
         echo "This module requires monolog/monolog and symfony/console." >&2
         echo "Install Composer or use --no-composer only if dependencies are already installed manually." >&2
@@ -183,13 +196,13 @@ echo "Installing module to $DST_DIR..."
 cp -R "$SRC_DIR" "$DST_DIR"
 
 if [[ "$SKIP_COMPOSER" -eq 0 ]]; then
+    echo "Installing required Composer packages..."
+    run_composer require --no-interaction "monolog/monolog:${MONOLOG_VERSION}" "symfony/console:${SYMFONY_CONSOLE_VERSION}"
+
     update_composer_json
 
-    echo "Installing required Composer packages..."
-    $COMPOSER_CMD require "monolog/monolog:${MONOLOG_VERSION}" "symfony/console:${SYMFONY_CONSOLE_VERSION}"
-
     echo "Running composer dump-autoload..."
-    $COMPOSER_CMD dump-autoload
+    run_composer dump-autoload --no-interaction
 fi
 
 echo "Done. Module $MODULE_ID installed."
