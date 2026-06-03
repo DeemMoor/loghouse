@@ -1,13 +1,13 @@
 <?php
 
 use Bitrix\Main\Loader;
+use Loghouse\Logger\Options;
 use Bitrix\Main\Config\Option;
 use Bitrix\Main\Localization\Loc;
 use Loghouse\Logger\Cli\TestLogCommand;
-use Loghouse\Logger\Options as IngLoggerOptions;
-use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Application as ConsoleApplication;
 
 /** @global CMain $APPLICATION */
 /** @global CUser $USER */
@@ -47,17 +47,17 @@ if (
 
 $formatters = array_map(
     static fn(string $code): string => Loc::getMessage($code) ?? $code,
-    IngLoggerOptions::formatters()
+    Options::formatters()
 );
 
 $levelsRef = array_combine(
-    array_keys(IngLoggerOptions::levels()),
-    array_map(static fn(string $v): string => strtoupper($v), array_keys(IngLoggerOptions::levels()))
+    array_keys(Options::levels()),
+    array_map(static fn(string $v): string => strtoupper($v), array_keys(Options::levels()))
 );
 
 $rotations = array_map(
     static fn(string $code): string => Loc::getMessage($code) ?? $code,
-    IngLoggerOptions::rotations()
+    Options::rotations()
 );
 
 $tabs = [
@@ -67,7 +67,7 @@ $tabs = [
         'TITLE'   => Loc::getMessage('LOGHOUSE_LOGGER_TAB_MAIN_TITLE'),
         'OPTIONS' => [
             Loc::getMessage('LOGHOUSE_LOGGER_SECTION_FORMAT'),
-            ['formatter', Loc::getMessage('LOGHOUSE_LOGGER_OPT_FORMATTER'), IngLoggerOptions::FORMATTER_TEXT, ['selectbox', $formatters]],
+            ['formatter', Loc::getMessage('LOGHOUSE_LOGGER_OPT_FORMATTER'), Options::FORMATTER_TEXT, ['selectbox', $formatters]],
             ['channel', Loc::getMessage('LOGHOUSE_LOGGER_OPT_CHANNEL'), 'app', ['text', 30]],
             ['min_level', Loc::getMessage('LOGHOUSE_LOGGER_OPT_MIN_LEVEL'), 'debug', ['selectbox', $levelsRef]],
             Loc::getMessage('LOGHOUSE_LOGGER_SECTION_TARGETS'),
@@ -83,7 +83,7 @@ $tabs = [
         'OPTIONS' => [
             ['file_dir', Loc::getMessage('LOGHOUSE_LOGGER_OPT_FILE_DIR'), '/logs', ['text', 60]],
             ['file_min_level', Loc::getMessage('LOGHOUSE_LOGGER_OPT_FILE_LEVEL'), 'debug', ['selectbox', $levelsRef]],
-            ['file_rotation', Loc::getMessage('LOGHOUSE_LOGGER_OPT_FILE_ROTATION'), IngLoggerOptions::ROTATION_DAY, ['selectbox', $rotations]],
+            ['file_rotation', Loc::getMessage('LOGHOUSE_LOGGER_OPT_FILE_ROTATION'), Options::ROTATION_DAY, ['selectbox', $rotations]],
             ['file_max_files', Loc::getMessage('LOGHOUSE_LOGGER_OPT_FILE_MAX_FILES'), '30', ['text', 10]],
         ],
     ],
@@ -132,8 +132,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
         }
     }
 
-    if (!isset($_REQUEST['Apply']) && !empty($_REQUEST['back_url_settings'])) {
-        LocalRedirect((string)$_REQUEST['back_url_settings']);
+    // Защита от open redirect: принимаем только локальный путь (начинается с одиночного "/",
+    // без схемы и без protocol-relative "//"), чтобы значение из запроса не увело на внешний хост.
+    $isLocalUrl = static fn(string $url): bool => $url !== ''
+        && $url[0] === '/'
+        && !str_starts_with($url, '//')
+        && !str_starts_with($url, '/\\')
+        && !preg_match('~^/[a-z][a-z0-9+.-]*:~i', $url);
+
+    $backUrl = (string)($_REQUEST['back_url_settings'] ?? '');
+    if (!isset($_REQUEST['Apply']) && $backUrl !== '' && $isLocalUrl($backUrl)) {
+        LocalRedirect($backUrl);
     }
 
     LocalRedirect(

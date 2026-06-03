@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Loghouse\Logger;
 
-use Loghouse\Logger\Formatter\TelegramFormatter;
-use Loghouse\Logger\Handler\DatabaseHandler;
-use Monolog\Formatter\FormatterInterface;
+use Psr\Log\LoggerInterface;
+use Monolog\Handler\StreamHandler;
+use Monolog\Logger as MonologLogger;
 use Monolog\Formatter\HtmlFormatter;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Formatter\LineFormatter;
-use Monolog\Handler\RotatingFileHandler;
-use Monolog\Handler\StreamHandler;
 use Monolog\Handler\TelegramBotHandler;
-use Monolog\Logger as MonologLogger;
-use Psr\Log\LoggerInterface;
+use Monolog\Handler\RotatingFileHandler;
+use Monolog\Formatter\FormatterInterface;
+use Loghouse\Logger\Handler\DatabaseHandler;
+use Loghouse\Logger\Formatter\TelegramFormatter;
 
 /**
  * Фабрика логгеров на базе Monolog.
@@ -43,7 +43,14 @@ final class Logger
     private const DEFAULT_FILE_DIR = '/logs';
     private const DEFAULT_FILENAME = 'app';
 
-    /** @var array<string, LoggerInterface> */
+    /**
+     * Кэш собранных логгеров. В per-request (FPM) обнуляется на каждый запрос.
+     * В долгоживущих процессах (CLI, воркеры, очереди) состояние переживает задачи —
+     * при смене конфигурации канала на лету используйте configure() (сбрасывает кэш
+     * по префиксу канала) или reset() (сбрасывает все инстансы).
+     *
+     * @var array<string, LoggerInterface>
+     */
     private static array $instances = [];
 
     /** @var array<string, array<string, mixed>> */
@@ -192,10 +199,29 @@ final class Logger
             return (string)$config['file_path'];
         }
 
-        $dir      = trim((string)($config['file_dir'] ?? self::DEFAULT_FILE_DIR), '/');
+        $dir      = self::sanitizeDir((string)($config['file_dir'] ?? self::DEFAULT_FILE_DIR));
         $safeName = self::sanitizeSegment($channel);
 
-        return '/' . $dir . '/' . $safeName . '/' . self::DEFAULT_FILENAME . '.log';
+        $parts = array_filter([$dir, $safeName], static fn(string $p): bool => $p !== '');
+
+        return '/' . implode('/', $parts) . '/' . self::DEFAULT_FILENAME . '.log';
+    }
+
+    /**
+     * Нормализует пользовательский каталог: разбивает на сегменты, отбрасывает
+     * пустые, "." и ".." (защита от path traversal) и санитизирует каждый сегмент.
+     */
+    private static function sanitizeDir(string $dir): string
+    {
+        $segments = [];
+        foreach (explode('/', $dir) as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                continue;
+            }
+            $segments[] = self::sanitizeSegment($segment);
+        }
+
+        return implode('/', $segments);
     }
 
     private static function sanitizeSegment(string $value): string
@@ -262,8 +288,14 @@ final class Logger
     private static function ensureDir(string $file): void
     {
         $dir = dirname($file);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+        if (is_dir($dir)) {
+            return;
+        }
+
+        // Проверяем результат mkdir и перепроверяем is_dir на случай гонки
+        // параллельных процессов. Явная ошибка лучше невнятного сбоя в StreamHandler.
+        if (!@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new \RuntimeException(sprintf('loghouse.logger: unable to create log directory "%s".', $dir));
         }
     }
 }

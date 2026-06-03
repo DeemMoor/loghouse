@@ -3,8 +3,6 @@
 set -euo pipefail
 
 MODULE_ID="loghouse.logger"
-PSR4_NAMESPACE='Loghouse\\Logger\\'
-PSR4_PATH='local/modules/loghouse.logger/lib'
 MONOLOG_VERSION='^3.0'
 SYMFONY_CONSOLE_VERSION='^7.0'
 
@@ -63,18 +61,11 @@ if (!is_array($json)) {
     exit(1);
 }
 
-if (!isset($json["autoload"]) || !is_array($json["autoload"])) {
-    $json["autoload"] = [];
-}
-
-if (!isset($json["autoload"]["psr-4"]) || !is_array($json["autoload"]["psr-4"])) {
-    $json["autoload"]["psr-4"] = [];
-}
-
+// Классы модуля грузит нативный автолоадер Битрикса (см. include.php),
+// поэтому composer управляет только сторонними зависимостями.
 $json["require"] = isset($json["require"]) && is_array($json["require"]) ? $json["require"] : [];
 $json["require"]["monolog/monolog"] = "'"$MONOLOG_VERSION"'";
 $json["require"]["symfony/console"] = "'"$SYMFONY_CONSOLE_VERSION"'";
-$json["autoload"]["psr-4"]["'"$PSR4_NAMESPACE"'"] = "'"$PSR4_PATH"'";
 
 $encoded = json_encode(
     $json,
@@ -88,7 +79,7 @@ if ($encoded === false) {
 
 file_put_contents($file, $encoded . PHP_EOL);
 ' 
-    echo "Updated composer.json require and autoload.psr-4."
+    echo "Updated composer.json require section."
 }
 
 REPO_URL=""
@@ -170,7 +161,9 @@ cleanup() {
 trap cleanup EXIT
 
 echo "Cloning module repository..."
-git clone --depth 1 --branch "$REF" "$REPO_URL" "$TMP_DIR/repo"
+# --branch не умеет checkout по хешу коммита, поэтому клонируем и переключаемся отдельно.
+git clone "$REPO_URL" "$TMP_DIR/repo"
+git -C "$TMP_DIR/repo" checkout "$REF"
 
 SRC_DIR="$TMP_DIR/repo/module/$MODULE_ID"
 DST_DIR="local/modules/$MODULE_ID"

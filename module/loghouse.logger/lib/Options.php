@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Loghouse\Logger;
 
-use Bitrix\Main\Config\Option;
 use Monolog\Level;
+use Bitrix\Main\Config\Option;
 
 final class Options
 {
@@ -81,7 +81,7 @@ final class Options
         return array_key_exists($value, self::rotations()) ? $value : $default;
     }
 
-    public static function levelValue(Level|string|int|null $value, int $default = 100): int
+    public static function levelValue(Level|string|int|null $value, int $default = Level::Debug->value): int
     {
         if ($value === null) {
             return $default;

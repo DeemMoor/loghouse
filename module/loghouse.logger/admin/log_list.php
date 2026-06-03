@@ -41,10 +41,12 @@ if ($request->isPost() && $request->get('action_button_' . $tableId) === 'delete
     LocalRedirect($APPLICATION->GetCurPage() . '?lang=' . LANGUAGE_ID);
 }
 
-if ($request->get('action') === 'clear_all' && check_bitrix_sessid() && $USER->IsAdmin()) {
+if ($request->isPost() && $request->getPost('action') === 'clear_all' && check_bitrix_sessid() && $USER->IsAdmin()) {
     Application::getConnection()->queryExecute('TRUNCATE TABLE loghouse_logger_log');
     LocalRedirect($APPLICATION->GetCurPage() . '?lang=' . LANGUAGE_ID);
 }
+
+$likeEscape = static fn(string $value): string => addcslashes($value, '\\%_');
 
 $sort = new CAdminUiSorting($tableId, 'ID', 'desc');
 $list = new CAdminUiList($tableId, $sort);
@@ -112,7 +114,7 @@ if (!empty($filterData['ID'])) {
     $query->where('ID', (int)$filterData['ID']);
 }
 if (!empty($filterData['CHANNEL'])) {
-    $query->whereLike('CHANNEL', '%' . $filterData['CHANNEL'] . '%');
+    $query->whereLike('CHANNEL', '%' . $likeEscape((string)$filterData['CHANNEL']) . '%');
 }
 if (!empty($filterData['LEVEL_NAME'])) {
     $levels = is_array($filterData['LEVEL_NAME']) ? $filterData['LEVEL_NAME'] : [$filterData['LEVEL_NAME']];
@@ -122,7 +124,7 @@ if (!empty($filterData['LEVEL_NAME'])) {
     }
 }
 if (!empty($filterData['MESSAGE'])) {
-    $query->whereLike('MESSAGE', '%' . $filterData['MESSAGE'] . '%');
+    $query->whereLike('MESSAGE', '%' . $likeEscape((string)$filterData['MESSAGE']) . '%');
 }
 if (!empty($filterData['CREATED_AT_from'])) {
     $query->where('CREATED_AT', '>=', new BxDateTime($filterData['CREATED_AT_from'], 'd.m.Y H:i:s'));
@@ -143,7 +145,7 @@ if ($list->isTotalCountRequest()) {
     $query->countTotal(true);
 }
 
-$nav = $list->getPageNavigation('pages-ing-logger-log');
+$nav = $list->getPageNavigation('pages-loghouse-logger-log');
 $query->setOffset($nav->getOffset());
 $query->setLimit($nav->getLimit() + 1);
 
@@ -207,18 +209,17 @@ $list->CheckListMode();
 
 require $_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/main/include/prolog_admin_after.php';
 
-$clearUrl = $APPLICATION->GetCurPage() . '?' . http_build_query([
-    'action' => 'clear_all',
-    'lang'   => LANGUAGE_ID,
-    'sessid' => bitrix_sessid(),
-]);
+$clearAction = $APPLICATION->GetCurPage() . '?lang=' . LANGUAGE_ID;
 ?>
 <div style="margin:10px 0;">
-    <a href="<?= htmlspecialcharsbx($clearUrl) ?>"
-       onclick="return confirm('<?= CUtil::JSEscape(Loc::getMessage('LOGHOUSE_LOGGER_LOG_CLEAR_CONF')) ?>');"
-       class="adm-btn adm-btn-delete">
-        <?= Loc::getMessage('LOGHOUSE_LOGGER_LOG_CLEAR') ?>
-    </a>
+    <form method="post" action="<?= htmlspecialcharsbx($clearAction) ?>"
+          onsubmit="return confirm('<?= CUtil::JSEscape(Loc::getMessage('LOGHOUSE_LOGGER_LOG_CLEAR_CONF')) ?>');">
+        <?= bitrix_sessid_post() ?>
+        <input type="hidden" name="action" value="clear_all">
+        <button type="submit" class="adm-btn adm-btn-delete">
+            <?= Loc::getMessage('LOGHOUSE_LOGGER_LOG_CLEAR') ?>
+        </button>
+    </form>
 </div>
 <?php
 
