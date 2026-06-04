@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DeemMoor/loghouse/blob/master/LICENSE"><img src="https://img.shields.io/github/license/DeemMoor/loghouse" alt="License"></a>
+  <a href="https://github.com/DeemMoor/loghouse/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></a>
   <a href="https://github.com/DeemMoor/loghouse"><img src="https://img.shields.io/github/repo-size/DeemMoor/loghouse" alt="Repository size"></a>
   <a href="https://github.com/DeemMoor/loghouse/commits/master"><img src="https://img.shields.io/github/last-commit/DeemMoor/loghouse/master" alt="Last commit"></a>
 </p>
@@ -60,7 +60,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/DeemMoor/loghouse/master/scr
 
 ## Установка
 
-Подробная инструкция вынесена в [docs/INSTALL.md](/home/dmitriy/projects/loghouse/docs/INSTALL.md).
+Подробная инструкция вынесена в [docs/INSTALL.md](docs/INSTALL.md).
 
 ### Автоматическая установка
 
