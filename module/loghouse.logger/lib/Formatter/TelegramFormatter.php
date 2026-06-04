@@ -20,7 +20,7 @@ use Monolog\LogRecord;
  */
 final class TelegramFormatter extends NormalizerFormatter
 {
-    private const array EMOJI = [
+    private const EMOJI = [
         'DEBUG'     => '🐛',
         'INFO'      => 'ℹ️',
         'NOTICE'    => '📘',
@@ -31,7 +31,7 @@ final class TelegramFormatter extends NormalizerFormatter
         'EMERGENCY' => '💀',
     ];
 
-    private const int TELEGRAM_MAX_LENGTH = 4096;
+    private const TELEGRAM_MAX_LENGTH = 4096;
 
     public function __construct()
     {
