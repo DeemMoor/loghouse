@@ -12,7 +12,7 @@ The format is based on Keep a Changelog.
 
 - Relative link to `docs/INSTALL.md` in `README.md` (was an absolute local path).
 - License metadata in module `composer.json` (`proprietary` → `MIT`) to match the repository LICENSE.
-- Dropped typed class constants (PHP 8.3+ syntax) so the module parses on PHP 8.1/8.2 as declared in `composer.json`.
+- Dropped PHP 8.2+/8.3+ syntax (typed class constants, enum property fetch in a constant expression default) so the module parses on PHP 8.1 as declared in `composer.json`.
 
 ### Added
 

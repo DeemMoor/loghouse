@@ -81,8 +81,10 @@ final class Options
         return array_key_exists($value, self::rotations()) ? $value : $default;
     }
 
-    public static function levelValue(Level|string|int|null $value, int $default = Level::Debug->value): int
+    public static function levelValue(Level|string|int|null $value, ?int $default = null): int
     {
+        $default ??= Level::Debug->value;
+
         if ($value === null) {
             return $default;
         }
